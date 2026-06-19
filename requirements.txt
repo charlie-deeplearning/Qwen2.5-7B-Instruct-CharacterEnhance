@@ -1,0 +1,12 @@
+--extra-index-url https://download.pytorch.org/whl/cu128
+transformers
+peft
+bitsandbytes
+accelerate
+trl
+datasets
+huggingface_hub
+openai
+numpy
+torch
+matplotlib>=3.8.0

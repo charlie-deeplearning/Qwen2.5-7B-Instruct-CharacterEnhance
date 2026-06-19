@@ -1,0 +1,30 @@
+# Python
+__pycache__/
+*.pyc
+
+# IDE
+.idea/
+.vscode/
+
+# Claude
+.claude/
+
+# Project-specific
+CLAUDE.md
+backup/
+
+# Training outputs
+output/
+tokenized_data/
+train_pic/
+*.log
+
+# Data pipeline (generated, not source)
+construct_prompt/bin/
+construct_prompt/prompt/
+construct_prompt/.env*
+construct_prompt/deepseek-api.txt
+construct_prompt/old/
+
+# Explore outputs
+explore/bin/
