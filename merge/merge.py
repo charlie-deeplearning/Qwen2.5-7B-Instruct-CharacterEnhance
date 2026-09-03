@@ -50,7 +50,7 @@ def _find_best_checkpoint(output_dir="../output"):
         info = f"eval_loss={best_metric:.4f} @ step {best_step}" if best_step is not None else f"eval_loss={best_metric:.4f}"
         return os.path.join(output_dir, best_ckpt), info
     # 都没有 trainer_state.json 就回退到最新的
-    return os.path.join(output_dir, ckpts[-1]), "fallback (latest checkpoint)"
+    return os.path.join(output_dir, ckpt_dirs[-1]), "fallback (latest checkpoint)"
 
 
 LORA_PATH, LORA_INFO = _find_best_checkpoint()  # LoRA checkpoint（自动取 eval_loss 最优）
