@@ -10,11 +10,9 @@
 
 import argparse
 import json
-import os
 import random
 import re
 import signal
-import sys
 import threading
 from concurrent.futures import ThreadPoolExecutor, FIRST_COMPLETED, wait as cf_wait
 from pathlib import Path
@@ -66,13 +64,11 @@ def _truncate_dialogue(text: str, max_tokens: int, tokenizer) -> Tuple[str, int,
     按 user: / assistant: 消息边界删除，不截断单条消息。
     max_tokens 基于 tokenizer 计数，中英文统一。
     """
-    if max_tokens <= 0 or len(tokenizer.encode(text)) <= max_tokens:
-        pass  # 不需要截断
-    else:
+    if max_tokens > 0 and len(tokenizer.encode(text)) > max_tokens:
         # 在消息边界切分（保留分隔符）
         parts = _MSG_RE.split(text)
         header = "" if _MSG_RE.match(text) else parts[0]
-        msgs = parts[1:] if _MSG_RE.match(text) else parts[1:]
+        msgs = parts[1:]
         msg_list = []
         for i in range(0, len(msgs) - 1, 2):
             sep = msgs[i]
@@ -163,7 +159,6 @@ def _process_one(entry: dict, template: str, lang: str,
 
     if tokenizer is not None:
         if max_dialogue_tokens > 0 and len(tokenizer.encode(dialogue)) > max_dialogue_tokens:
-            old_rounds = round_count
             dialogue, round_count, round_bucket = _truncate_dialogue(
                 dialogue, max_dialogue_tokens, tokenizer)
             was_truncated = True
@@ -190,85 +185,6 @@ def _process_one(entry: dict, template: str, lang: str,
         "_truncated": was_truncated,
         "_old_rounds": entry.get("round_count", 0),
     }
-
-
-def build_prompts(
-    entries: List[Dict[str, Any]],
-    output_path: Path,
-    template: str,
-    lang: str,
-    seed: int = 13,
-    max_dialogue_tokens: int = 0,
-    tokenizer=None,
-    workers: int = 4,
-) -> int:
-    """将中间数据填入模板，写出最终 prompt JSONL。返回写入条数。"""
-    output_path.parent.mkdir(parents=True, exist_ok=True)
-
-    # 断点续写：读取已完成 id
-    done_ids = set()
-    if output_path.exists():
-        with open(output_path, encoding="utf-8") as f:
-            for line in f:
-                try:
-                    done_ids.add(json.loads(line)["id"])
-                except (json.JSONDecodeError, KeyError):
-                    continue
-
-    total_all = len(entries)
-    pending = [e for e in entries if e["id"] not in done_ids]
-    if not pending:
-        print(f"[{lang}] 全部已完成 ({total_all} 条)，跳过。")
-        return total_all
-
-    # shuffle：打破采样顺序（同组聚集）— 只打乱待处理的
-    rng = random.Random(seed)
-    rng.shuffle(pending)
-
-    total = len(pending)
-    resumed = len(done_ids)
-    mode = "a" if resumed else "w"
-    if resumed:
-        print(f"[{lang}] 断点续写: 已完成 {resumed}，待处理 {total}")
-
-    truncated = 0
-    count = 0
-    _print_lock = threading.Lock()
-
-    with open(output_path, mode, encoding="utf-8") as out:
-        with ThreadPoolExecutor(max_workers=workers) as pool:
-            futures = {
-                pool.submit(_process_one, e, template, lang,
-                            max_dialogue_tokens, tokenizer): i
-                for i, e in enumerate(pending)
-            }
-            for fut in as_completed(futures):
-                idx = futures[fut]
-                result = fut.result()
-                if result is None:
-                    continue
-                was_truncated = result.pop("_truncated")
-                old_rounds = result.pop("_old_rounds")
-                count += 1
-                if was_truncated:
-                    truncated += 1
-
-                with _print_lock:
-                    progress = f"[{count}/{total}]"
-                    tag = f" 截断: {old_rounds}→{result['round_count']}轮" \
-                        if was_truncated else f" {result['round_count']}轮"
-                    print(f"  [{lang}] {progress} {result['bot_name'][:20]}{tag}")
-
-                out.write(json.dumps(result, ensure_ascii=False) + "\n")
-
-    total_done = resumed + count
-    if truncated:
-        print(f"[{lang}] 本次 {count} 条，累计 {total_done}/{total_all}"
-              f"（其中 {truncated} 条截断） → {output_path}")
-    else:
-        print(f"[{lang}] 本次 {count} 条，累计 {total_done}/{total_all}"
-              f" → {output_path}")
-    return total_done
 
 
 def main() -> None:

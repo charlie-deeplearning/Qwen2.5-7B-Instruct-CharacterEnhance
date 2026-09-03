@@ -13,7 +13,6 @@ sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 import matplotlib
 matplotlib.use("Agg")  # 无 GUI 后端
 import matplotlib.pyplot as plt
-import matplotlib.ticker as ticker
 
 # ── 配置 ──
 LOG_DIR      = "./output"

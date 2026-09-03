@@ -60,7 +60,6 @@ class TrainStateLogger(TrainerCallback):
         self._path = log_path
         self._file = None
         self._last_log_time = None
-        self._steps_since_log = 0
 
     def on_train_begin(self, args, state, control, **kwargs):
         # 续训时用代码配置覆盖 state 中的旧 step 值（DefaultFlowCallback 读 state 而非 args）
@@ -83,9 +82,6 @@ class TrainStateLogger(TrainerCallback):
                 f.writelines(kept)
         self._file = open(self._path, "a", encoding="utf-8")
         self._last_log_time = time.time()
-
-    def on_step_end(self, args, state, control, **kwargs):
-        self._steps_since_log += 1
 
     def on_log(self, args, state, control, logs=None, **kwargs):
         if logs and self._file:
@@ -111,7 +107,6 @@ class TrainStateLogger(TrainerCallback):
                 print(f">>> step {record['step']:>5d}  {msg}  |  {timing}", flush=True)
 
             self._last_log_time = now
-            self._steps_since_log = 0
 
     def on_train_end(self, args, state, control, **kwargs):
         if self._file:
